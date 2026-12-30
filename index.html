@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Night Sandwich</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;grid-area:1/1;image-rendering:pixelated;touch-action:none;outline:0;user-select:none;-webkit-user-select:none}#no{position:fixed;inset:0;display:none;place-items:center;color:#d8c8f0;font:16px/1.5 ui-monospace,monospace;padding:24px;text-align:center}
+/* the thumbs' stick and menu button */
+html{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}body{position:fixed;inset:0;touch-action:none}
+#stick{position:fixed;left:calc(26px + env(safe-area-inset-left,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:108px;height:108px;box-sizing:border-box;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .15s;border:2px solid rgba(248,236,220,.32);background:radial-gradient(circle,rgba(20,8,34,.1),rgba(20,8,34,.32))}
+#stick.on{opacity:.6}#stick.on.held{opacity:1}#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(248,236,220,.5);box-shadow:0 0 10px rgba(0,0,0,.4)}#stick.run{border-color:rgba(255,140,202,.75)}#stick.run i{background:rgba(255,92,180,.75)}
+#menu{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:42px;height:42px;padding:0;border-radius:50%;font-size:20px;line-height:1;display:none;place-items:center;opacity:.75;color:#f8ecdc;border:1px solid rgba(230,180,85,.5);background:rgba(34,14,52,.5);touch-action:manipulation}#menu.on{display:grid}#menu:active{background:rgba(230,180,85,.4)}
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+</style>
+</head>
+<body>
+<canvas id="tv" tabindex="0" aria-label="The game"></canvas><div id="stick"><i></i></div><button id="menu" type="button" aria-label="Pause">☰</button><div id="safe"></div><div id="no"></div>
+<script>addEventListener('error',function(e){n(e.message)});addEventListener('unhandledrejection',function(e){n(e.reason&&e.reason.message||e.reason)});function n(m){if(window.game)return;var d=document.getElementById('no');d.style.display='grid';d.textContent='The game could not start: '+m}</script>
+<script type="module" src="./game/main.js"></script>
+</body>
+</html>

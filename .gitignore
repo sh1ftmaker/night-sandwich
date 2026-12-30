@@ -1,0 +1,6 @@
+__pycache__/
+.DS_Store
+data/.pages*
+# an earlier unused draft, kept on this Mac only
+game/script.js
+tools/script.mjs

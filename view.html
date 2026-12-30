@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Figures and pieces</title><body style="margin:0;background:#111"><canvas id="c" width="1280" height="960"></canvas>
+<script type="module">
+// For checking figures: view.html?ids=hero,woman&view=turn (turn, faces, moods, step). ids: people of figures.py, or converted VRMs in data/cast.
+// In the console: cast.sheet(['hero', 'big'], 'turn'); cast.row(ids, yaw)
+import { createGL, BONES } from './engine/gl.js'; import { axis, lookAt, qmul } from './engine/math.js'; import { Rig, tpose } from './engine/rig.js';
+const get = (f) => fetch(`data/${f}?${Date.now()}`).then((r) => { if (!r.ok) throw new Error(f); return r.arrayBuffer(); });
+const [pages, mesh, world] = await Promise.all([get('pages.bin'), get('mesh.bin'), get('world.json').then((b) => JSON.parse(new TextDecoder().decode(b)))]), g = createGL(c, { pages, mesh }), parts = {};
+const L = { amb: [0.62, 0.59, 0.68], dir: [0.4, 0.5, 0.8, -0.8, 0.3, -0.2, 0, 1, 0], col: [0.4, 0.36, 0.32, 0.12, 0.1, 0.2, 0, 0, 0] };
+export const MOODS = { smile: [], talk: [[0, 0, 64, 0]], blink: [[0, 0, 0, 64]], glad: [[0, 0, 64, 64]], shy: [[0, 1, 0, 0]], sly: [[0, 1, 64, 0]], surprised: [[0, 1, 0, 64]], half: [[0, 1, 64, 64]] };
+async function load(id) { return parts[id] ||= world.bodies[id] || g.figure(await get(`cast/${id}.bin`)); }
+const turn = (d, list, a, ax) => { for (const b of list) { const q = qmul(d.subarray(b * 7 + 3, b * 7 + 7), axis(...ax, a)); d.set(q, b * 7 + 3); } };
+/** Arms down, right leg forward, left leg back: bodies face +x, their right side is +z. */
+function step(d) {
+  turn(d, [3, 4, 5], 1.2, [1, 0, 0]); turn(d, [6, 7, 8], -1.2, [1, 0, 0]);
+  turn(d, [9], 0.6, [0, 0, 1]); turn(d, [10, 11], 0.15, [0, 0, 1]); turn(d, [12], -0.3, [0, 0, 1]); turn(d, [13, 14], -0.75, [0, 0, 1]); return d;
+}
+function draw(m, box, yaw, { face = 0, mood = [], pose = null } = {}) {
+  const r = new Rig(m, 'mascot'), y = face ? m.rest[2][1] + 0.17 : (m.tall || m.rest[2][1] + 0.3) / 2, far = face ? 1.75 : 6;
+  r.fix = 0; for (let k = 0; k < 30; k++) { let d = tpose(m, [0, 0, 0], yaw); if (pose) d = pose(d); r.pose(d, 0, 1 / 60, true, 0); }
+  g.begin(lookAt([0, y, far], [0, y, 0]), { fov: face ? 0.42 : 0.5, box, clear: [0.24, 0.2, 0.36], fog: [999, 0, 0] }); g.body(m, r.bones, L, mood);
+}
+const VIEWS = { turn: [0, Math.PI / 4, Math.PI / 2, Math.PI].map((a) => [a, {}]), step: [0, Math.PI / 4, Math.PI / 2, Math.PI].map((a) => [a, { pose: step }]), faces: [0, Math.PI / 4, Math.PI / 2, Math.PI].map((a) => [a, { face: 1 }]),
+  moods: Object.values(MOODS).map((mood) => [0, { face: 1, mood }]) };
+/** One line a figure. cell: size of one view in the little picture's own pixels. */
+async function sheet(ids, kind = 'turn', cell = 220) {
+  const v = VIEWS[kind], w = v.length * cell, h = ids.length * cell, k = Math.max(1, Math.floor(1300 / w)); g.size(w, h); c.width = w * k; c.height = h * k;
+  for (let i = 0; i < ids.length; i++) { const m = await load(ids[i]); v.forEach(([yaw, o], j) => draw(m, [j * cell, i * cell, cell, cell], yaw, o)); }
+  g.present(); return ids.map((i) => `${i} ${parts[i].count / 3} tris`);
+}
+/** All of them side by side, some to a line. */
+async function row(ids, yaw = 0, across = 6, cell = 220, o = {}) {
+  const n = Math.ceil(ids.length / across), k = Math.max(1, Math.floor(1300 / (across * cell))); g.size(across * cell, n * cell); c.width = across * cell * k; c.height = n * cell * k;
+  for (let i = 0; i < ids.length; i++) draw(await load(ids[i]), [i % across * cell, Math.floor(i / across) * cell, cell, cell], yaw, o); g.present();
+}
+window.cast = { g, parts, load, sheet, row, step, MOODS }; window.ready = 1;
+const q = new URLSearchParams(location.search); if (q.get('ids')) await sheet(q.get('ids').split(','), q.get('view') || 'turn'); else await sheet(['hero', 'man', 'woman', 'coat', 'big']);
+</script>
