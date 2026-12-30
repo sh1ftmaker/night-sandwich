@@ -3,6 +3,7 @@
 //   await stage.people({ max: 12, kinds: ['guest', 'mascot'] })          loads the physics; 'guest' alone loads less
 //   const b = stage.add('hero', 'guest', [x, z], yaw, { hero: true })    a model from data/world.json, or one from stage.figure('id')
 //   stage.props.push({ part, p, q, s, extras })                           a thing: a model from data/world.json that follows no body
+//   a prop's flush: 1 when it lies against a wall or a table (a shut door, a coin), so the two do not flicker
 //   stage.place = 2; stage.mirror = { y, share }                          only that place is drawn; its wet floors (t['wet'] in the builder) mirror it
 //   stage.run({ update(dt), paint() })                                    30 pictures a second: update the game, then draw menus with stage.ui
 import { BONES, createGL } from './gl.js';
@@ -86,11 +87,11 @@ export async function createStage({ canvas, data, songs = {}, key = 'ps1-base' }
   function figures3d(v, here) {
     for (const o of stage.props) if (!o.hidden && here(o)) {
       const p = o.p, r = o.r || 1.6; if (!g.sees([p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r])) continue; const m = o.m ||= new Float32Array(BONES * 16); compose(m, 0, p, o.q || one); if (o.s && o.s !== 1) for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= o.s;
-      o.light = scene.lightAt([p[0], p[1] - 1, p[2]], o.light, o.tint); g.body(o.part, m, o.light, o.swap || []);
+      o.light = scene.lightAt([p[0], p[1] - 1, p[2]], o.light, o.tint); g.body(o.part, m, o.light, o.swap || [], o.flush);
     }
     for (const b of cast) if (b.have && !b.hidden && here(b)) {
       const p = b.pos, r = 1.2; if (Math.hypot(p[0] - v.eye[0], p[2] - v.eye[2]) > 46 || !g.sees([p[0] - r, p[1] - 0.2, p[2] - r], [p[0] + r, p[1] + 2.6, p[2] + r])) continue;
-      lights[b.id] = scene.lightAt(p, lights[b.id], b.tint); g.body(b.model, b.rig.bones, lights[b.id], b.swap); for (const x of b.extras || []) g.body(x, b.rig.bones, lights[b.id]); // extras: what is held or worn, built on the same bones
+      lights[b.id] = scene.lightAt(p, lights[b.id], b.tint); g.body(b.model, b.rig.bones, lights[b.id], b.swap); for (const x of b.extras || []) g.body(x, b.rig.bones, lights[b.id], [], 1); // extras: what is held or worn, built on the same bones
     }
   }
   document.addEventListener('visibilitychange', () => snd.pause(document.hidden));

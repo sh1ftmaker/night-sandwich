@@ -114,7 +114,7 @@ export function createGL(canvas, { pages, mesh }) {
   const one = new Float32Array(BONES * 16); for (let i = 0; i < BONES; i++) one[i * 16] = one[i * 16 + 5] = one[i * 16 + 10] = one[i * 16 + 15] = 1;
   const PARENT = [0, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13], join = new Float32Array(15 * 16), nowhere = new Float32Array([-9, 0, 0, 0, -9, 0, 0, 0]), planes = new Float32Array(24); let vp = null, cam = null, straight = null;
   const api = {
-    gl, gain: [1, 1, 1], warp: 1, snap: 1, tube: 0, fade: 1, tris: 0, get width() { return W; }, get height() { return H; }, size,
+    gl, order: true, gain: [1, 1, 1], warp: 1, snap: 1, tube: 0, fade: 1, tris: 0, get width() { return W; }, get height() { return H; }, size,
 
     /** Begin a picture. box: [x, y, w, h] of the little picture, for a second view in it (a portrait). */
     begin(camera, { fov = 0.96, near: n = 0.15, far = 260, fog = [24, 1 / 58, 0.9], fogColor = [0.17, 0.10, 0.33], box = null, clear = [0, 0, 0] } = {}) {
@@ -134,6 +134,8 @@ export function createGL(canvas, { pages, mesh }) {
       vp = y === null ? straight : mul(straight, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * y, 0, 1])); gl.frontFace(y === null ? gl.CCW : gl.CW); gl.uniformMatrix4fv(main.u.uVP, false, vp);
       for (let i = 0; i < 6; i++) { const r = i >> 1, s = i & 1 ? -1 : 1; for (let k = 0; k < 4; k++) planes[i * 4 + k] = vp[k * 4 + 3] + s * vp[k * 4 + r]; }
     },
+    /** What is drawn next lies flush on something, l deep: it wins by l pixels' worth of its own slope. 0: ordinary again. */
+    layer(l) { if (l && api.order) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1.5 * l * api.order, -3 * l * api.order); } else gl.disable(gl.POLYGON_OFFSET_FILL); },
     scroll(page, v) { gl.uniform2f(main.u.uScroll, page, v); },
     fog(f) { gl.uniform4f(main.u.uFog, ...f, 0); },
     sees(lo, hi) {
@@ -143,8 +145,8 @@ export function createGL(canvas, { pages, mesh }) {
     /** share: under 1 what was drawn before shines through (a wet floor over its mirror picture). */
     world(chunks, share = 1) {
       const u = main.u; gl.uniform3fv(u.uGain, api.gain); if (share < 1) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendColor(0, 0, 0, share); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } gl.bindVertexArray(stillVAO); gl.uniform1f(u.uScale, 1 / 128); gl.uniform1f(u.uLit, 0); gl.uniformMatrix4fv(u.uBones, false, one); gl.enable(gl.CULL_FACE);
-      for (const c of chunks) if (api.sees(c.lo, c.hi)) { gl.drawArrays(gl.TRIANGLES, c.first, c.count); api.tris += c.count / 3; }
-      gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+      for (const c of chunks) if (api.sees(c.lo, c.hi)) { api.layer(c.layer); gl.drawArrays(gl.TRIANGLES, c.first, c.count); api.tris += c.count / 3; }
+      api.layer(0); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     },
     /** One of tools/vrm/cast.sh's files: its own pages and corners. Gives a part for body(); its swaps count in its own pages. */
     figure(file) {
@@ -153,12 +155,12 @@ export function createGL(canvas, { pages, mesh }) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, pageTex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, base, 128, 128, info.pages, gl.RGBA, gl.UNSIGNED_BYTE, unpack(pg, info.pages));
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(file, 12 + a + b, c), gl.STATIC_DRAW); return { ...info, first: 0, base, vao: layout(buf) };
     },
-    /** A body: bones (BONES matrices), light { amb, dir[9], col[9] }, swap: up to two [page, other page, texels x, y]. */
-    body(part, bones, light, swap = []) {
+    /** A body: bones (BONES matrices), light { amb, dir[9], col[9] }, swap: up to two [page, other page, texels x, y], lift: it lies flush on something (layer). */
+    body(part, bones, light, swap = [], lift = 0) {
       const u = main.u; gl.uniform3fv(u.uGain, api.gain); gl.bindVertexArray(part.vao || stillVAO); gl.uniform1f(u.uBase, part.base || 0); gl.uniform1f(u.uScale, 1 / 1024); gl.uniform1f(u.uLit, 1); gl.uniformMatrix4fv(u.uBones, false, bones);
       if (part.bind) { for (let b = 0; b < 15; b++) mul(bones.subarray(PARENT[b] * 16, PARENT[b] * 16 + 16), part.bind[b], join.subarray(b * 16, b * 16 + 16)); gl.uniformMatrix4fv(u.uJoin, false, join); }
       gl.uniform3fv(u.uAmb, light.amb); gl.uniform3fv(u.uDir, light.dir); gl.uniform3fv(u.uLight, light.col); const s = nowhere.slice(); swap.forEach((w, i) => s.set(w, i * 4)); gl.uniform4fv(u.uSwap, s);
-      gl.enable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, part.first, part.count); gl.disable(gl.CULL_FACE); api.tris += part.count / 3; gl.uniform4fv(u.uSwap, nowhere); gl.uniform1f(u.uBase, 0);
+      gl.enable(gl.CULL_FACE); for (const [f, n, l] of part.layers || [[0, part.count, 0]]) { api.layer(l + lift); gl.drawArrays(gl.TRIANGLES, part.first + f, n); } api.layer(0); gl.disable(gl.CULL_FACE); api.tris += part.count / 3; gl.uniform4fv(u.uSwap, nowhere); gl.uniform1f(u.uBase, 0);
     },
     // ---- made anew every picture: sky, halos, shadows, sparks. Colour 0..2, texels, metres.
     vertex(p, u, v, page, c, glow = 1) {
@@ -173,7 +175,7 @@ export function createGL(canvas, { pages, mesh }) {
     },
     flush(m = 'solid') {
       const n = nv - from; if (!n) return; const u = main.u; api.mode(m); gl.uniform3f(u.uGain, 1, 1, 1); gl.bindVertexArray(liveVAO); gl.bindBuffer(gl.ARRAY_BUFFER, live); gl.bufferSubData(gl.ARRAY_BUFFER, from * STRIDE, U8, from * STRIDE, n * STRIDE);
-      gl.uniform1f(u.uScale, 1 / 128); gl.uniform1f(u.uLit, 0); gl.uniformMatrix4fv(u.uBones, false, one); gl.drawArrays(gl.TRIANGLES, from, n); api.tris += n / 3; from = nv; api.mode('solid');
+      gl.uniform1f(u.uScale, 1 / 128); gl.uniform1f(u.uLit, 0); gl.uniformMatrix4fv(u.uBones, false, one); api.layer(m === 'take' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, from, n); api.layer(0); api.tris += n / 3; from = nv; api.mode('solid');
     },
     ui(source) { gl.bindTexture(gl.TEXTURE_2D, ui); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); },
     present() {

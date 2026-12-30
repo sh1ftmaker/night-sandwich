@@ -22,6 +22,8 @@ Address options: `?at=` home (the opening), hall, lobby, street, race, won, mart
 
 The engine learned: `stage.place` (only one place is drawn), `stage.mirror` (wet floors), `stage.props`, `stage.inset` (a turning item in a box), `b.extras` (things held or worn), `g.gain` (brightness).
 
+Faces that lie flush on others (a sign on a wall, a mat on a floor) would flicker, as corners snap to pixels. `tools/layers.py` finds them when building and the renderer draws them in order; a loose prop against a wall needs `flush: 2`.
+
 No npm and no bundler. `build.sh` uses the Python inside Blender, for numpy.
 
 ## Where things are
